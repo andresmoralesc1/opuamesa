@@ -46,8 +46,8 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             git add "app/[site]/_templates/brands/opuamesa.tsx" "public/media/vendors/opuamesa"
             git commit -m "sync(opuamesa): update from standalone repo [skip-sync]"
-            git pull --rebase origin main
-            git push origin main
+            git pull --rebase origin master
+            git push origin master
           else
             echo "No changes to sync."
           fi
