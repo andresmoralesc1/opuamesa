@@ -5,12 +5,13 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCOP(amount: number): string {
+export function formatCOP(amountCents: number): string {
+  const pesos = Math.round(amountCents / 100);
   return new Intl.NumberFormat("es-CO", {
     style: "currency",
     currency: "COP",
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(pesos);
 }
 
 export function formatDate(d: Date | string): string {

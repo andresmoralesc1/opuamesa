@@ -1,17 +1,9 @@
-// Shared layout pieces for tenant member sites (BASIC / PLUS / PREMIUM).
-// Editorial header & localized multi-column footer with clean unboxed typography.
+"use client";
 
+import * as React from "react";
 import Link from "next/link";
-import {
-  MessageCircle,
-  MapPin,
-  Heart,
-  Instagram,
-  Mail,
-} from "lucide-react";
+import { Menu, X, ArrowUpRight } from "lucide-react";
 import { cn, normalizeWhatsAppUrl } from "@/lib/utils";
-import { AfroBellaScrollProgress } from "@/components/ui/afrobella-micro-interactions";
-import { TenantMobileMenu } from "./client-interactions";
 
 export type TenantMeta = {
   title: string;
@@ -35,13 +27,12 @@ export function getTenantBasePath(meta: TenantMeta): string {
   return `/${meta.subdomain}`;
 }
 
-export function getDefaultTenantNav(meta: TenantMeta): NavItem[] {
-  const base = getTenantBasePath(meta);
+export function getDefaultTenantNav(): NavItem[] {
   return [
-    { label: "Inicio", href: base || "/" },
-    { label: "Catálogo", href: `${base}/catalogo` },
-    { label: "El Taller", href: `${base}/historia` },
-    { label: "Contacto", href: `${base}/contacto` },
+    { label: "El Telar", href: "#inicio" },
+    { label: "Colección", href: "#coleccion" },
+    { label: "Simbología", href: "#simbologia" },
+    { label: "Oficio", href: "#oficio" },
   ];
 }
 
@@ -87,9 +78,10 @@ export function TenantAvatar({
       <img
         src={meta.avatarUrl}
         alt={meta.title}
+        referrerPolicy="no-referrer"
         className={cn(
           sizeClasses,
-          "rounded-full object-cover shadow-sm ring-1 ring-stone-900/10 dark:ring-stone-100/10",
+          "rounded-full object-cover ring-1 ring-[#1F1B16]/15",
           className
         )}
       />
@@ -98,13 +90,13 @@ export function TenantAvatar({
   return (
     <div
       className={cn(
-        "flex items-center justify-center rounded-full bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 font-display font-bold text-white shadow-inner select-none",
+        "flex items-center justify-center rounded-full bg-[#1F1B16] font-display font-medium text-[#EAE3D4] select-none",
         sizeClasses,
         className
       )}
       aria-hidden
     >
-      {meta.title[0]?.toUpperCase() || "C"}
+      {meta.title[0]?.toUpperCase() || "O"}
     </div>
   );
 }
@@ -117,377 +109,284 @@ export function whatsappLinkFor(
   const greeting =
     opts.customMessage ||
     (opts.greeting
-      ? `¡Hola ${meta.title}! Vi tu vitrina en El Gato Colectivo y me gustaría consultar información sobre tus creaciones.`
+      ? `¡Hola ${meta.title}! Vi tu vitrina artesanal de tejidos en hilo y chaquira checa y me gustaría consultar disponibilidad.`
       : undefined);
   return normalizeWhatsAppUrl(meta.whatsappPhone, greeting);
 }
 
 /**
- * Clean editorial tenant header with underline micro-interactions and zero enclosed badge clutter.
+ * Editorial three-zone Top Bar following the woven-linen & ink aesthetic.
+ * Zone 1: Single-line wordmark | Zone 2: 4 clean nav links with live scroll-spy | Zone 3: 1 primary CTA
  */
 export function TenantSiteHeader({
   meta,
   nav,
-  currentPath = "/",
 }: {
   meta: TenantMeta;
   nav?: NavItem[];
   currentPath?: string;
 }) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
+  const [scrollProgress, setScrollProgress] = React.useState(0);
+  const [activeHash, setActiveHash] = React.useState<string>("#inicio");
+  const menuTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const effectiveNav = nav && nav.length > 0 ? nav : getDefaultTenantNav();
   const waUrl = whatsappLinkFor(meta, { greeting: true });
-  const igHandle = extractInstagramHandle(meta.briefAnswers?.redes?.instagram);
-  const igUrl = igHandle ? `https://instagram.com/${igHandle}` : null;
-  const effectiveNav = nav && nav.length > 0 ? nav : getDefaultTenantNav(meta);
-  const homeHref = getTenantBasePath(meta) || "/";
-  const isAfroBella = meta.subdomain?.toLowerCase() === "afrobella";
-  const creador = (meta.briefAnswers?.creador as string) || null;
 
-  if (isAfroBella) {
-    return (
-      <header className="sticky top-0 z-50 px-3 sm:px-6 pt-3 pb-1 pointer-events-none">
-        <div className="pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full border border-[#E8D5CE]/90 bg-[#FAF5EF]/82 px-3.5 sm:px-5 text-[#381D23] backdrop-blur-xl shadow-[0_10px_30px_-10px_rgba(56,29,35,0.14)]">
-          {/* Brand Lockup */}
-          <Link
-            href={homeHref}
-            className="group flex items-center gap-2.5 min-w-0 rounded-full py-1 pr-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3324E]/40"
-          >
-            <TenantAvatar
-              meta={meta}
-              size="sm"
-              className="h-8 w-8 sm:h-9 sm:w-9 ring-1 ring-[#E8D5CE] transition-transform duration-300 group-hover:scale-105 shrink-0"
-            />
-            <div className="flex items-baseline gap-2 min-w-0">
-              <span className="font-display text-[15px] sm:text-base font-bold tracking-tight text-[#381D23] group-hover:text-[#A3324E] truncate transition-colors">
-                {meta.title}
-              </span>
-              <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-widest text-[#A3324E]/80 font-semibold">
-                {meta.ciudad || "Cali"}
-              </span>
-            </div>
-          </Link>
+  // Header surface transition & woven scroll-progress thread
+  React.useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-          {/* Center Segmented Nav Rail */}
-          {effectiveNav.length > 0 && (
-            <nav
-              className="hidden md:flex items-center gap-0.5 rounded-full bg-[#F2E6DF]/80 p-1 border border-[#E8D5CE]/60"
-              aria-label="Navegación del taller"
-            >
-              {effectiveNav.map((item) => {
-                const active =
-                  currentPath === item.href ||
-                  (item.href !== "/" && item.href !== homeHref && currentPath.startsWith(item.href));
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    data-active={active}
-                    className={cn(
-                      "px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 hover:-translate-y-[0.5px] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3324E]/40",
-                      active
-                        ? "bg-white text-[#381D23] font-semibold shadow-2xs"
-                        : "text-[#5E484E] hover:text-[#381D23] font-medium"
-                    )}
-                    aria-current={active ? "page" : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
+  // Active section scroll-spy across page sections
+  React.useEffect(() => {
+    const ids = effectiveNav
+      .map((item) => item.href.replace(/^#/, ""))
+      .filter(Boolean);
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (elements.length === 0) return;
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {igUrl && (
-              <a
-                href={igUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Instagram de ${meta.title}`}
-                className="hidden sm:inline-flex items-center justify-center h-10 w-10 rounded-full text-[#5E484E] hover:text-[#A3324E] hover:bg-[#E8D5CE]/40 transition-colors"
-              >
-                <Instagram className="h-4 w-4" />
-              </a>
-            )}
-
-            {waUrl && (
-              <a
-                href={waUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#A3324E] to-[#88243D] hover:brightness-110 hover:-translate-y-[0.5px] text-white px-4 min-h-[42px] text-xs font-semibold shadow-sm shadow-[#A3324E]/25 transition-all active:scale-95"
-              >
-                <MessageCircle className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:rotate-12" />
-                <span>Asesoría</span>
-              </a>
-            )}
-
-            <TenantMobileMenu
-              nav={effectiveNav}
-              currentPath={currentPath}
-              homeHref={homeHref}
-              igUrl={igUrl}
-              igHandle={igHandle}
-            />
-          </div>
-        </div>
-      </header>
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) =>
+              Math.abs(a.boundingClientRect.top) -
+              Math.abs(b.boundingClientRect.top)
+          );
+        if (visible[0]?.target?.id) {
+          setActiveHash(`#${visible[0].target.id}`);
+        }
+      },
+      { rootMargin: "-22% 0px -58% 0px", threshold: [0.05, 0.25] }
     );
-  }
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [effectiveNav]);
+
+  // Body scroll lock & Escape handler while mobile navigation drawer is open
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        menuTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-50 transition-colors backdrop-blur-md",
-        isAfroBella
-          ? "border-b border-rose-200/90 bg-[#FFF5EE]/92 text-[#2D181D]"
-          : "border-b border-stone-200/80 bg-[#FAF7F2]/92 text-stone-900 dark:border-stone-800/80 dark:bg-stone-950/92 dark:text-stone-100"
-      )}
-    >
-      <div className="container flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* Modern Localized Brand Lockup with live workshop status dot */}
-        <Link
-          href={homeHref}
-          className="group flex items-center gap-3 min-w-0 rounded-xl p-1 -ml-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-        >
-          <div className="relative shrink-0">
-            <TenantAvatar
-              meta={meta}
-              size="sm"
-              className={cn(
-                "transition-transform duration-300 group-hover:scale-105 group-hover:rotate-1 shrink-0",
-                isAfroBella
-                  ? "ring-2 ring-rose-400/80 shadow-[0_0_12px_rgba(244,114,182,0.3)]"
-                  : "ring-1 ring-stone-300/80 dark:ring-stone-700"
-              )}
-            />
-            {/* Live active dot */}
-            <span
-              className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5"
-              title="Taller artesanal abierto en Santiago de Cali"
-            >
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-white dark:border-stone-900" />
-            </span>
-          </div>
+    <>
+      <header
+        className={cn(
+          "sticky top-0 z-50 transition-colors duration-200 border-b",
+          scrolled
+            ? "bg-[#EAE3D4]/95 border-[#1F1B16]/16 backdrop-blur-md"
+            : "loom-paper-surface border-[#1F1B16]/12"
+        )}
+      >
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 sm:gap-8 px-4 sm:px-8 lg:px-14">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <a
+            href="#inicio"
+            onClick={() => setActiveHash("#inicio")}
+            className="font-display text-lg sm:text-xl font-medium tracking-[-0.02em] text-[#1F1B16] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1F1B16]"
+          >
+            Opua Mesa
+          </a>
 
-          <div className="flex flex-col min-w-0">
-            <span
-              className={cn(
-                "font-display text-base font-bold tracking-tight truncate transition-colors",
-                isAfroBella
-                  ? "text-[#281318] group-hover:text-rose-700"
-                  : "text-stone-950 dark:text-stone-50 group-hover:text-amber-800 dark:group-hover:text-amber-400"
-              )}
-            >
-              {meta.title}
-            </span>
-            <span
-              className={cn(
-                "flex items-center gap-1.5 text-[11px] font-medium truncate",
-                isAfroBella ? "text-rose-800/80 font-mono" : "text-stone-500 dark:text-stone-400"
-              )}
-            >
-              <MapPin className="h-3 w-3 text-rose-500 shrink-0" />
-              <span>{meta.ciudad || "Santiago de Cali"}</span>
-              {creador && <span className="opacity-80">· Taller de {creador}</span>}
-            </span>
-          </div>
-        </Link>
-
-        {/* Center / Desktop Navigation with refined pill & micro-interaction transitions */}
-        {effectiveNav.length > 0 && (
-          <nav className="hidden items-center gap-1.5 md:flex" aria-label="Navegación del taller">
+          {/* Zone 2: 4 concise single-line navigation links with active scroll-spy */}
+          <nav
+            className="hidden md:flex items-center gap-7"
+            aria-label="Navegación principal del taller"
+          >
             {effectiveNav.map((item) => {
-              const active =
-                currentPath === item.href ||
-                (item.href !== "/" && item.href !== homeHref && currentPath.startsWith(item.href));
+              const isActive = activeHash === item.href;
               return (
-                <Link
+                <a
                   key={item.href}
                   href={item.href}
-                  data-active={active}
+                  onClick={() => setActiveHash(item.href)}
+                  aria-current={isActive ? "location" : undefined}
                   className={cn(
-                    "px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2",
-                    isAfroBella
-                      ? active
-                        ? "bg-rose-200/90 text-rose-950 shadow-2xs font-bold"
-                        : "text-[#5A3841] hover:text-[#281318] hover:bg-rose-100/60"
-                      : active
-                      ? "bg-amber-100 text-amber-950 dark:bg-amber-950/80 dark:text-amber-200 font-bold"
-                      : "text-stone-600 hover:text-stone-950 hover:bg-stone-100/70 dark:text-stone-400 dark:hover:text-stone-100 dark:hover:bg-stone-900"
+                    "link-underline font-mono text-xs transition-colors whitespace-nowrap shrink-0 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1F1B16]",
+                    isActive
+                      ? "text-[#1F1B16] font-medium border-b border-[#9E3524]"
+                      : "text-[#544C41] hover:text-[#1F1B16]"
                   )}
-                  aria-current={active ? "page" : undefined}
                 >
                   {item.label}
-                </Link>
+                </a>
               );
             })}
           </nav>
-        )}
 
-        {/* Right actions: Instagram subtle icon + clean WhatsApp CTA + mobile menu */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {igUrl && (
+          {/* Zone 3: 1 primary action + mobile menu button on small viewports */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <a
-              href={igUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Instagram de ${meta.title}`}
-              className={cn(
-                "hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full transition-all duration-200 hover:scale-105",
-                isAfroBella
-                  ? "text-rose-900 hover:text-pink-600 hover:bg-rose-100/60"
-                  : "text-stone-600 dark:text-stone-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-stone-100 dark:hover:bg-stone-900"
-              )}
+              href="#encargos"
+              className="tactile-press inline-flex items-center justify-center bg-[#1F1B16] hover:bg-[#9E3524] text-[#EAE3D4] font-sans text-xs font-medium px-3.5 sm:px-4 py-2.5 min-h-[40px] rounded-[2px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#1F1B16]"
             >
-              <Instagram className="h-4 w-4 text-pink-600" />
-              <span className="hidden lg:inline">@{igHandle}</span>
+              Encargar pieza
             </a>
-          )}
 
-          {waUrl && (
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "group relative inline-flex items-center justify-center gap-2 rounded-full px-4 min-h-[42px] text-xs font-bold shadow-xs hover:shadow-md transition-all duration-300 hover:scale-105 active:scale-95",
-                isAfroBella
-                  ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-emerald-500/25"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
-              )}
+            <button
+              ref={menuTriggerRef}
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú de navegación"}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-atelier-nav"
+              className="tactile-press md:hidden inline-flex items-center justify-center h-11 w-11 border border-[#1F1B16]/22 text-[#1F1B16] rounded-[2px] hover:border-[#1F1B16] cursor-pointer"
             >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-100" />
-              </span>
-              <MessageCircle className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:rotate-12" />
-              <span>WhatsApp</span>
-            </a>
-          )}
-
-          <TenantMobileMenu
-            nav={effectiveNav}
-            currentPath={currentPath}
-            homeHref={homeHref}
-            igUrl={igUrl}
-            igHandle={igHandle}
-          />
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
-  );
-}
+        {/* Hairline terracotta warp-thread reading progress filament */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-[#9E3524]/80 origin-left transition-transform duration-100 ease-out"
+          style={{
+            transform: `scaleX(${scrollProgress.toFixed(4)})`,
+            opacity: scrolled ? 1 : 0,
+          }}
+        />
+      </header>
 
-/**
- * Sticky Floating WhatsApp CTA for mobile & desktop.
- */
-export function FloatingWhatsAppCTA({ meta }: { meta: TenantMeta }) {
-  const url = whatsappLinkFor(meta, { greeting: true });
-  if (!url) return null;
-  const isAfroBella = meta.subdomain?.toLowerCase() === "afrobella";
-
-  return (
-    <aside
-      aria-label="Contacto directo por WhatsApp con el creador"
-      className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 sm:bottom-6 sm:right-6"
-    >
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Conversar por WhatsApp con ${meta.title}`}
-        className={cn(
-          "group relative flex min-h-[48px] items-center gap-2.5 rounded-full px-4 py-3 text-white transition-all duration-300 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2",
-          isAfroBella
-            ? "bg-gradient-to-r from-[#381D23] to-[#A3324E] border border-[#E8D5CE]/30 shadow-[0_12px_28px_-6px_rgba(163,50,78,0.45)] focus:ring-[#A3324E]"
-            : "bg-emerald-600 hover:bg-emerald-500 shadow-[0_10px_25px_-5px_rgba(16,185,129,0.45)] focus:ring-emerald-500"
-        )}
-      >
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span
-            className={cn(
-              "absolute inline-flex h-full w-full animate-ping rounded-full opacity-80",
-              isAfroBella ? "bg-emerald-300" : "bg-emerald-200"
-            )}
-          />
-          <span
-            className={cn(
-              "relative inline-flex h-2.5 w-2.5 rounded-full",
-              isAfroBella ? "bg-emerald-400" : "bg-emerald-100"
-            )}
-          />
-        </span>
-        <MessageCircle className="h-5 w-5 shrink-0 transition-transform duration-300 group-hover:rotate-12" />
-        <div className="flex flex-col text-left">
-          <span
-            className={cn(
-              "text-[10px] font-bold leading-none tracking-wider uppercase",
-              isAfroBella ? "text-rose-200" : "text-emerald-100"
-            )}
+      {/* Mobile Drawer Navigation with clickable backdrop */}
+      {mobileOpen && (
+        <div
+          className="animate-backdrop-enter fixed inset-0 top-16 z-40 md:hidden bg-[#14110E]/45 backdrop-blur-[2px]"
+          onClick={() => setMobileOpen(false)}
+        >
+          <div
+            id="mobile-atelier-nav"
+            onClick={(e) => e.stopPropagation()}
+            className="animate-panel-enter border-b border-[#1F1B16]/16 bg-[#F3EDE1] px-5 py-5 shadow-xl"
           >
-            {isAfroBella ? "Cali · En línea" : "En línea"}
-          </span>
-          <span className="text-xs font-bold leading-tight mt-0.5">
-            {isAfroBella ? "Chatear con Isabella" : "Escribir al taller"}
-          </span>
-        </div>
-      </a>
-    </aside>
-  );
-}
-
-/**
- * Multi-column localized artisanal footer for every brand storefront.
- */
-export function TenantSiteFooter({ meta }: { meta: TenantMeta }) {
-  const waUrl = whatsappLinkFor(meta, { greeting: true });
-  const igHandle = extractInstagramHandle(meta.briefAnswers?.redes?.instagram);
-  const igUrl = igHandle ? `https://instagram.com/${igHandle}` : null;
-  const tiktokHandle = extractTiktokHandle(meta.briefAnswers?.redes?.tiktok);
-  const tiktokUrl = tiktokHandle ? `https://tiktok.com/@${tiktokHandle}` : null;
-  const base = getTenantBasePath(meta);
-  const nav = getDefaultTenantNav(meta);
-  const creador = (meta.briefAnswers?.creador as string) || null;
-  const metodosPago = Array.isArray(meta.briefAnswers?.metodosPago) && meta.briefAnswers.metodosPago.length > 0
-    ? (meta.briefAnswers.metodosPago as string[]).slice(0, 4).join(", ")
-    : "Nequi, Daviplata, Bancolombia o efectivo en bazares";
-
-  return (
-    <footer className="border-t border-stone-200/80 bg-stone-950 text-stone-300 pt-12 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:pb-12 transition-colors">
-      <div className="container max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-10 pb-10 border-b border-stone-800/80 md:grid-cols-12">
-          {/* Col 1: Brand summary & direct verified contacts */}
-          <div className="md:col-span-5 space-y-4">
-            <div className="flex items-center gap-3.5">
-              <TenantAvatar meta={meta} size="md" className="ring-1 ring-amber-500/40 shrink-0" />
-              <div>
-                <h3 className="font-display text-lg font-bold text-stone-50 leading-tight">
-                  {meta.title}
-                </h3>
-                <p className="text-xs text-stone-400 mt-0.5 flex items-center gap-1">
-                  <MapPin className="h-3 w-3 text-amber-500 shrink-0" />
-                  <span>{meta.ciudad || "Santiago de Cali"}, Valle del Cauca</span>
-                  {creador && <span className="text-stone-500">· Taller de {creador}</span>}
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs text-stone-400 leading-relaxed max-w-sm">
-              {meta.description}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs">
+            <nav className="flex flex-col" aria-label="Menú móvil">
+              {[...effectiveNav, { label: "Encargos Especiales", href: "#encargos" }].map((item) => {
+                const isActive = activeHash === item.href;
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      setActiveHash(item.href);
+                      setMobileOpen(false);
+                    }}
+                    aria-current={isActive ? "location" : undefined}
+                    className={cn(
+                      "flex items-center justify-between py-3.5 px-2 min-h-[48px] font-display text-lg border-b border-[#1F1B16]/12",
+                      isActive ? "text-[#9E3524] font-medium" : "text-[#1F1B16]"
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    <span className="font-mono text-xs text-[#544C41]">→</span>
+                  </a>
+                );
+              })}
               {waUrl && (
                 <a
                   href={waUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="link-underline inline-flex items-center gap-1.5 min-h-[44px] py-2 font-semibold text-emerald-400 hover:text-emerald-300"
+                  onClick={() => setMobileOpen(false)}
+                  className="mt-4 inline-flex items-center justify-between py-3 px-4 min-h-[48px] bg-[#1F1B16] text-[#EAE3D4] font-mono text-xs rounded-[2px] hover:bg-[#9E3524] transition-colors"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp directo del taller</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              )}
+            </nav>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Architectural Colombian Editorial Footer — woven loam charcoal, hairline rules,
+ * localized Cali & nationwide Colombia logistics, zero telemetry clutter.
+ */
+export function TenantSiteFooter({ meta }: { meta: TenantMeta }) {
+  const waUrl = whatsappLinkFor(meta, { greeting: true });
+  const igHandle =
+    extractInstagramHandle(meta.briefAnswers?.redes?.instagram) ||
+    extractInstagramHandle(meta.briefAnswers?.instagram);
+  const igUrl = igHandle ? `https://instagram.com/${igHandle}` : null;
+  const nav = getDefaultTenantNav();
+  const metodosPago =
+    Array.isArray(meta.briefAnswers?.metodosPago) &&
+    meta.briefAnswers.metodosPago.length > 0
+      ? (meta.briefAnswers.metodosPago as string[]).join(" · ")
+      : "Nequi · Daviplata · Bancolombia · Efectivo en taller";
+
+  return (
+    <footer className="bg-[#1B1814] text-[#EAE3D4] border-t border-[#EAE3D4]/12">
+      {/* Subtle woven-bead geometric hairline accent */}
+      <div
+        aria-hidden="true"
+        className="h-[3px] w-full opacity-85"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(90deg, #9E3524 0 18px, #C88A1E 18px 30px, #1F7A8C 30px 42px, #2D2721 42px 58px)",
+        }}
+      />
+
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-14 pt-16 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pb-16">
+        <div className="grid gap-12 pb-14 border-b border-[#EAE3D4]/16 md:grid-cols-12">
+          {/* Column 1: Atelier Identity & Direct Contact */}
+          <div className="md:col-span-5 space-y-5">
+            <div>
+              <p className="font-mono text-xs text-[#C2B8A6] mb-2">
+                Colina de San Antonio · Santiago de Cali, Colombia
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal tracking-[-0.02em] text-[#F5EFE2]">
+                {meta.title}
+              </h2>
+            </div>
+
+            <p className="text-sm text-[#CFC6B8] leading-relaxed max-w-md">
+              {meta.description}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 font-mono text-xs">
+              {waUrl && (
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-underline inline-flex items-center gap-1 min-h-[44px] text-[#F5EFE2] hover:text-[#D89B3C] transition-colors"
+                >
                   <span>WhatsApp directo</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               )}
               {igUrl && (
@@ -495,98 +394,113 @@ export function TenantSiteFooter({ meta }: { meta: TenantMeta }) {
                   href={igUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="link-underline inline-flex items-center gap-1.5 min-h-[44px] py-2 font-medium text-stone-300 hover:text-pink-400"
+                  className="link-underline inline-flex items-center gap-1 min-h-[44px] text-[#CFC6B8] hover:text-[#F5EFE2] transition-colors"
                 >
-                  <Instagram className="h-3.5 w-3.5 text-pink-400" />
-                  <span>@{igHandle}</span>
-                </a>
-              )}
-              {tiktokUrl && (
-                <a
-                  href={tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link-underline inline-flex items-center gap-1.5 min-h-[44px] py-2 font-medium text-stone-300 hover:text-stone-100"
-                >
-                  <span>TikTok @{tiktokHandle}</span>
+                  <span>Instagram @{igHandle}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               )}
               {meta.email && !meta.email.endsWith(".test") && (
                 <a
                   href={`mailto:${meta.email}`}
-                  className="link-underline inline-flex items-center gap-1.5 min-h-[44px] py-2 font-medium text-stone-300 hover:text-amber-300"
+                  className="link-underline inline-flex items-center min-h-[44px] text-[#CFC6B8] hover:text-[#F5EFE2] transition-colors"
                 >
-                  <Mail className="h-3.5 w-3.5 text-amber-400" />
-                  <span>{meta.email}</span>
+                  {meta.email}
                 </a>
               )}
             </div>
           </div>
 
-          {/* Col 2: Navigation across multi-pages */}
+          {/* Column 2: Navigation */}
           <div className="md:col-span-3">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 mb-3">
-              Navegación del Taller
-            </h4>
-            <ul className="space-y-0.5 text-sm">
-              {nav.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="link-underline inline-flex items-center min-h-[44px] min-w-[44px] text-stone-300 hover:text-stone-50 py-2"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
+            <h3 className="font-mono text-xs text-[#C2B8A6] mb-4">
+              Índice del taller
+            </h3>
+            <ul className="space-y-1 text-sm">
+              {[...nav, { label: "Encargos Especiales", href: "#encargos" }].map(
+                (item) => (
+                  <li key={item.href}>
+                    <a
+                      href={item.href}
+                      className="link-underline inline-flex items-center min-h-[44px] text-[#E3DACB] hover:text-[#FFFFFF] transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                )
+              )}
             </ul>
           </div>
 
-          {/* Col 3: Cali logistics & platform alliance */}
-          <div className="md:col-span-4 space-y-3 text-xs text-stone-400 leading-relaxed">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500">
-              Entregas y Pagos en Cali
-            </h4>
+          {/* Column 3: Colombian Shipping & Payment */}
+          <div className="md:col-span-4 space-y-4 text-sm text-[#CFC6B8] leading-relaxed">
+            <h3 className="font-mono text-xs text-[#C2B8A6]">
+              Envíos y pagos en Colombia
+            </h3>
             <p>
-              Domicilios express el mismo día en Santiago de Cali y despachos asegurados a toda Colombia vía Inter Rapidísimo y Servientrega.
+              Entregas el mismo día en Santiago de Cali y despachos asegurados a
+              Bogotá, Medellín, Cartagena, Barranquilla, Eje Cafetero y todo el
+              país mediante Inter Rapidísimo y Servientrega.
             </p>
-            <p className="text-stone-300 font-medium">
-              Pagos directos al creador sin intermediarios: {metodosPago}.
+            <p className="font-mono text-xs text-[#EBE3D4] pt-1">
+              {metodosPago}
             </p>
-            <div className="pt-2 border-t border-stone-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-stone-400">Vitrina certificada:</span>
+            <div className="pt-4 border-t border-[#EAE3D4]/14 flex items-center justify-between gap-4 font-mono text-xs">
+              <span className="text-[#B8AE9D]">Vitrina aliada</span>
               <Link
                 href="https://gatocolectivo.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="link-underline font-semibold text-amber-400 hover:text-amber-300 text-xs inline-flex items-center min-h-[44px] py-2 px-1"
+                className="link-underline inline-flex items-center gap-1 min-h-[44px] text-[#E6AE54] hover:text-[#F5EFE2] transition-colors"
               >
-                El Gato Colectivo · Cali
+                <span>El Gato Colectivo · Cali</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
+        {/* Bottom Colophon */}
+        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-xs text-[#B8AE9D]">
           <p>
-            © {new Date().getFullYear()} {meta.title} · Santiago de Cali, Colombia.
+            © {new Date().getFullYear()} {meta.title} · Santiago de Cali, Valle
+            del Cauca, Colombia.
           </p>
-          <div className="flex items-center gap-1.5 text-stone-400 text-[11px]">
-            <span>Hecho a mano con</span>
-            <Heart className="h-3 w-3 text-amber-500 fill-amber-500 inline" />
-            <span>en el Valle del Cauca</span>
-          </div>
+          <p>Telar de madera · Hilo encerado · Chaquira checa calibrada</p>
         </div>
       </div>
     </footer>
   );
 }
 
+/**
+ * Retained for compatibility if imported by sibling views.
+ */
+export function FloatingWhatsAppCTA({ meta }: { meta: TenantMeta }) {
+  const url = whatsappLinkFor(meta, { greeting: true });
+  if (!url) return null;
+  return (
+    <aside
+      aria-label="Contacto por WhatsApp"
+      className="fixed bottom-5 right-5 z-40"
+    >
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 bg-[#1F1B16] hover:bg-[#9E3524] text-[#EAE3D4] px-4 py-3 text-xs font-mono rounded-[2px] shadow-md transition-colors"
+      >
+        <span>Escribir al taller</span>
+        <ArrowUpRight className="h-3.5 w-3.5" />
+      </a>
+    </aside>
+  );
+}
+
 export function HeroWhatsAppCTA({
   meta,
   className = "",
-  label = "Conversar con el creador",
+  label = "Conversar con el taller",
 }: {
   meta: TenantMeta;
   className?: string;
@@ -601,16 +515,12 @@ export function HeroWhatsAppCTA({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "group relative inline-flex items-center justify-center gap-2.5 rounded-2xl bg-emerald-600 px-6 py-3.5 sm:px-8 sm:py-4 font-semibold text-white shadow-[0_10px_25px_-5px_rgba(16,185,129,0.35)] transition-all duration-300 hover:scale-[1.02] hover:bg-emerald-500 active:scale-[0.98]",
+        "inline-flex items-center justify-center gap-2 bg-[#1F1B16] hover:bg-[#9E3524] text-[#EAE3D4] px-6 py-3.5 text-sm font-medium rounded-[2px] transition-colors",
         className
       )}
     >
-      <span className="relative flex h-2.5 w-2.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-200 opacity-75" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-100" />
-      </span>
-      <MessageCircle className="h-5 w-5 transition-transform duration-300 group-hover:rotate-12" />
-      <span className="text-sm sm:text-base tracking-wide font-bold">{label}</span>
+      <span>{label}</span>
+      <ArrowUpRight className="h-4 w-4" />
     </a>
   );
 }
@@ -619,7 +529,7 @@ export function TenantShell({
   meta,
   nav,
   currentPath = "/",
-  hideFloatingWhatsApp = false,
+  hideFloatingWhatsApp = true,
   hideHeader = false,
   hideFooter = false,
   children,
@@ -632,22 +542,16 @@ export function TenantShell({
   hideFooter?: boolean;
   children: React.ReactNode;
 }) {
-  const isAfroBella = meta.subdomain?.toLowerCase() === "afrobella";
-
   return (
-    <div
-      className={cn(
-        "tenant-body min-h-screen text-stone-900 selection:bg-amber-200 selection:text-amber-950 dark:bg-stone-950 dark:text-stone-100 flex flex-col antialiased",
-        isAfroBella ? "bg-[#FAF5EF]" : "bg-[#FAF7F2]"
+    <div className="min-h-screen flex flex-col bg-[#F3EDE1] text-[#1F1B16] antialiased">
+      {!hideHeader && (
+        <TenantSiteHeader meta={meta} nav={nav} currentPath={currentPath} />
       )}
-    >
-      {isAfroBella && <AfroBellaScrollProgress />}
-      {!hideHeader && <TenantSiteHeader meta={meta} nav={nav} currentPath={currentPath} />}
       <main id="main" tabIndex={-1} className="flex-1">
         {children}
       </main>
       {!hideFooter && <TenantSiteFooter meta={meta} />}
-      {!hideFloatingWhatsApp && !isAfroBella && <FloatingWhatsAppCTA meta={meta} />}
+      {!hideFloatingWhatsApp && <FloatingWhatsAppCTA meta={meta} />}
     </div>
   );
 }
